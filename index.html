@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<!--
+  Ultimate Scientific Calculator + AI — single-file web app (HTML/CSS/JS).
+  Deploy: buka index.html secara lokal, atau aktifkan GitHub Pages pada branch utama (folder root).
+-->
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Kalkulator ilmiah futuristik dengan mode Basic/Scientific, smart fix ekspresi, riwayat, prediksi error, dan tutor — tanpa framework, satu file HTML." />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#0a0e14" />
+  <meta name="author" content="Scientific Calculator + AI" />
+  <title>Ultimate Scientific Calculator + AI</title>
+  <!-- math.js: muat sebelum skrip utama; evaluator fallback jika CDN tidak tersedia -->
+  <script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.2/lib/browser/math.min.js" crossorigin="anonymous"></script>
+  <style>
+    :root {
+      --bg0: #0a0e14;
+      --bg1: #121a24;
+      --bg2: #1a2433;
+      --text: #e6edf3;
+      --muted: #8b9cb3;
+      --neon: #00f5d4;
+      --neon2: #7b61ff;
+      --neon3: #ff6b9d;
+      --danger: #ff4757;
+      --warn: #ffa502;
+      --glass: rgba(18, 26, 36, 0.72);
+      --shadow: 0 0 24px rgba(0, 245, 212, 0.12);
+      --radius: 14px;
+      --transition: 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    html.light {
+      --bg0: #e8eef5;
+      --bg1: #f4f7fb;
+      --bg2: #ffffff;
+      --text: #1a2332;
+      --muted: #5a6b82;
+      --neon: #00897b;
+      --neon2: #5e35b1;
+      --neon3: #c2185b;
+      --danger: #c62828;
+      --warn: #ef6c00;
+      --glass: rgba(255, 255, 255, 0.82);
+      --shadow: 0 4px 28px rgba(0, 137, 123, 0.15);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(ellipse 120% 80% at 50% -20%, rgba(0, 245, 212, 0.08), transparent),
+        linear-gradient(165deg, var(--bg0), var(--bg1) 50%, var(--bg0));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 12px;
+      transition: background var(--transition), color var(--transition);
+    }
+
+    .app {
+      max-width: 520px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 4px;
+    }
+    h1 {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: linear-gradient(90deg, var(--neon), var(--neon2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 40px rgba(0, 245, 212, 0.3);
+    }
+    .toggles {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .toggle-btn, .chip {
+      border: 1px solid rgba(0, 245, 212, 0.35);
+      background: var(--glass);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      transition: box-shadow var(--transition), border-color var(--transition), transform 0.15s;
+      backdrop-filter: blur(10px);
+    }
+    .toggle-btn:hover, .chip:hover {
+      box-shadow: var(--shadow);
+      border-color: var(--neon);
+    }
+    .toggle-btn.active, .chip.on {
+      box-shadow: 0 0 16px rgba(0, 245, 212, 0.45);
+      border-color: var(--neon);
+      color: var(--neon);
+    }
+
+    .panel {
+      background: var(--glass);
+      border: 1px solid rgba(123, 97, 255, 0.25);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .history-wrap {
+      max-height: 140px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .history-wrap::-webkit-scrollbar { width: 6px; }
+    .history-wrap::-webkit-scrollbar-thumb {
+      background: rgba(0, 245, 212, 0.35);
+      border-radius: 4px;
+    }
+    .hist-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    html.light .hist-row { border-bottom-color: rgba(0, 0, 0, 0.06); }
+    .hist-expr { word-break: break-all; flex: 1; }
+    .hist-res { color: var(--neon); font-weight: 600; white-space: nowrap; }
+    .rerun {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--neon2);
+      background: transparent;
+      color: var(--neon2);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .rerun:hover { box-shadow: 0 0 10px rgba(123, 97, 255, 0.4); }
+
+    .freq-bar {
+      font-size: 0.75rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      line-height: 1.4;
+    }
+    .freq-bar strong { color: var(--neon3); }
+
+    .display {
+      font-family: "Cascadia Code", "Consolas", monospace;
+      font-size: 1.35rem;
+      min-height: 2.6em;
+      padding: 12px;
+      background: var(--bg2);
+      border-radius: 10px;
+      border: 1px solid rgba(0, 245, 212, 0.2);
+      word-break: break-all;
+      line-height: 1.35;
+      box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.25);
+    }
+    .display .line-input { color: var(--text); }
+    .display .line-result {
+      margin-top: 6px;
+      font-size: 0.95rem;
+      color: var(--neon);
+      text-shadow: 0 0 12px rgba(0, 245, 212, 0.35);
+    }
+
+    .ai-note {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--neon2);
+      line-height: 1.45;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(123, 97, 255, 0.12);
+      border-left: 3px solid var(--neon2);
+      display: none;
+    }
+    .ai-note.show { display: block; }
+
+    .tutor-box {
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(0, 245, 212, 0.08);
+      border: 1px solid rgba(0, 245, 212, 0.25);
+      display: none;
+    }
+    .tutor-box.show { display: block; }
+
+    .error-hint {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      color: var(--danger);
+      min-height: 1.2em;
+      transition: opacity var(--transition);
+    }
+
+    .mode-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 12px 0 8px;
+      align-items: center;
+    }
+    .mode-bar .label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+
+    .keys {
+      display: grid;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .keys.basic {
+      grid-template-columns: repeat(4, 1fr);
+    }
+    .keys.sci {
+      grid-template-columns: repeat(5, 1fr);
+    }
+
+    @media (max-width: 420px) {
+      .keys.sci { grid-template-columns: repeat(4, 1fr); }
+      h1 { font-size: 0.9rem; }
+    }
+
+    .key {
+      min-height: 48px;
+      border: 1px solid rgba(0, 245, 212, 0.22);
+      border-radius: 12px;
+      background: linear-gradient(145deg, var(--bg2), var(--bg1));
+      color: var(--text);
+      font-size: 0.95rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 0.1s, box-shadow var(--transition), border-color 0.2s;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    .key:active { transform: scale(0.96); }
+    .key:hover {
+      border-color: var(--neon);
+      box-shadow: 0 0 14px rgba(0, 245, 212, 0.25);
+    }
+    .key.op { color: var(--neon); }
+    .key.fn { font-size: 0.72rem; color: var(--neon2); }
+    .key.wide { grid-column: span 2; }
+    .key.ai {
+      background: linear-gradient(145deg, rgba(123, 97, 255, 0.35), var(--bg2));
+      border-color: var(--neon2);
+      color: #fff;
+    }
+    .key.eq {
+      background: linear-gradient(145deg, rgba(0, 245, 212, 0.35), var(--bg2));
+      border-color: var(--neon);
+      color: var(--neon);
+      font-weight: 700;
+    }
+    .key.danger { color: var(--danger); border-color: rgba(255, 71, 87, 0.4); }
+
+    footer {
+      text-align: center;
+      font-size: 0.7rem;
+      color: var(--muted);
+      padding: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Ultimate Sci Calc + AI</h1>
+      <div class="toggles">
+        <button type="button" class="toggle-btn" id="btnTheme" title="Tema">🌙 Dark</button>
+        <button type="button" class="toggle-btn" id="btnTutor" title="AI Tutor">📚 Tutor OFF</button>
+      </div>
+    </header>
+
+    <div class="panel">
+      <div class="freq-bar" id="freqBar"><strong>Sering:</strong> —</div>
+      <div class="history-wrap" id="historyEl"></div>
+      <div class="display">
+        <div class="line-input" id="lineInput" tabindex="0" title="Fokus untuk pintasan keyboard"></div>
+        <div class="line-result" id="lineResult"></div>
+      </div>
+      <div class="ai-note" id="aiNote"></div>
+      <div class="tutor-box" id="tutorBox"></div>
+      <div class="error-hint" id="errorHint"></div>
+
+      <div class="mode-bar">
+        <span class="label">Mode</span>
+        <button type="button" class="chip on" id="chipBasic">Basic</button>
+        <button type="button" class="chip" id="chipSci">Scientific</button>
+        <span class="label sci-only" id="degRadLabel" style="display:none;">Sudut</span>
+        <button type="button" class="chip on sci-only" id="chipDeg" style="display:none;">°</button>
+        <button type="button" class="chip sci-only" id="chipRad" style="display:none;">rad</button>
+      </div>
+
+      <div class="keys basic" id="keyGrid"></div>
+    </div>
+    <footer>Vanilla HTML/CSS/JS · math.js (CDN) + fallback offline · MIT</footer>
+  </div>
+
+  <script>
+(function () {
+  'use strict';
+
+  /** @type {import('mathjs')} */
+  var math = typeof window.math !== 'undefined' ? window.math : null;
+
+  var state = {
+    expr: '',
+    lastResult: null,
+    lastRaw: '',
+    basicMode: true,
+    degMode: true,
+    lightTheme: false,
+    tutor: false,
+    history: [],
+    freq: Object.create(null),
+    aiMessage: ''
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function saveState() {
+    try {
+      localStorage.setItem('scicalc_v1', JSON.stringify({
+        freq: state.freq,
+        lightTheme: state.lightTheme,
+        tutor: state.tutor
+      }));
+    } catch (e) { /* ignore */ }
+  }
+  function loadState() {
+    try {
+      var raw = localStorage.getItem('scicalc_v1');
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      if (o.freq && typeof o.freq === 'object') state.freq = o.freq;
+      if (o.lightTheme) { state.lightTheme = true; document.documentElement.classList.add('light'); $('btnTheme').textContent = '☀️ Light'; }
+      if (o.tutor) { state.tutor = true; $('btnTutor').textContent = '📚 Tutor ON'; $('btnTutor').classList.add('active'); }
+    } catch (e) { /* ignore */ }
+  }
+
+  /* ---------- Error prediction (real-time) ---------- */
+  function predictErrors(s) {
+    if (!s) return '';
+    var issues = [];
+    if (/\+\+|--|\*\*|\/\/|\+\-|\-\+|\*\+|\/\+|\+\*|\-\*|\*\/|\/\*/.test(s.replace(/\s/g, '')))
+      issues.push('Kemungkinan operator ganda; periksa + − × ÷.');
+    var open = 0;
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === '(') open++;
+      else if (s[i] === ')') open--;
+      if (open < 0) { issues.push('Kurung tutup berlebih.'); break; }
+    }
+    if (open > 0) issues.push('Kurung tidak seimbang (' + open + ' buka).');
+    if (/\d\s*\(/.test(s)) issues.push('Angka diikuti "(" — saran: sisipkan × (contoh: 2*(3+4)).');
+    return issues.join(' ');
+  }
+
+  /* ---------- Smart AI fix (NLP ringan) ---------- */
+  function balanceParens(s) {
+    var open = (s.match(/\(/g) || []).length;
+    var close = (s.match(/\)/g) || []).length;
+    var add = open - close;
+    var out = s;
+    while (add > 0) { out += ')'; add--; }
+    return out;
+  }
+
+  function smartFix(raw) {
+    var notes = [];
+    var s = String(raw).trim();
+    if (!s) return { fixed: '', notes: ['Ekspresi kosong.'] };
+
+    s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/π/g, 'pi');
+    s = s.replace(/√\s*\(/g, 'sqrt(');
+    s = s.replace(/√\s*(\d+\.?\d*)/g, 'sqrt($1)');
+    s = s.replace(/√/g, 'sqrt(');
+    s = s.replace(/\^/g, '**');
+
+    var trigNames = ['asin', 'acos', 'atan', 'sin', 'cos', 'tan', 'ln'];
+    for (var ti = 0; ti < trigNames.length; ti++) {
+      var f = trigNames[ti];
+      var re = new RegExp('\\b' + f + '(?!\\s*\\()\\s*([0-9]+\\.?[0-9]*)', 'gi');
+      s = s.replace(re, function (_, n) {
+        notes.push('Menambah kurung pada ' + f + n + ' → ' + f + '(' + n + ')');
+        return f + '(' + n + ')';
+      });
+    }
+    var reLog = /\blog(?!10|2)(?!\s*\()\s*([0-9]+\\.?[0-9]*)/gi;
+    s = s.replace(reLog, function (_, n) {
+      notes.push('log' + n + ' diartikan sebagai log10(' + n + ')');
+      return 'log10(' + n + ')';
+    });
+
+    s = s.replace(/(\d)\s*pi\b/gi, function (m, d) { notes.push(d + 'pi → ' + d + '*pi'); return d + '*pi'; });
+    s = s.replace(/\)\s*\(/g, ')*(');
+    s = s.replace(/(\d)\s*\(/g, function (m, d) {
+      notes.push(d + '(… → ' + d + '*(…');
+      return d + '*(';
+    });
+
+    var pb = balanceParens(s);
+    if (pb !== s) {
+      notes.push('Menutup kurung otomatis.');
+      s = pb;
+    }
+
+    s = s.replace(/(\d+\.?\d*)!/g, function (m, n) {
+      notes.push('Faktorial ' + n + '!');
+      return 'factorial(' + n + ')';
+    });
+
+    return { fixed: s, notes: notes };
+  }
+
+  /* ---------- Frequency & history ---------- */
+  function normKey(expr) {
+    return String(expr).replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+  function recordFreq(expr) {
+    var k = normKey(expr);
+    if (!k) return;
+    state.freq[k] = (state.freq[k] || 0) + 1;
+    saveState();
+  }
+  function topFreq(n) {
+    var arr = Object.keys(state.freq).map(function (k) { return { k: k, c: state.freq[k] }; });
+    arr.sort(function (a, b) { return b.c - a.c; });
+    return arr.slice(0, n).map(function (x) { return x.k; });
+  }
+  function renderFreq() {
+    var top = topFreq(3);
+    $('freqBar').innerHTML = top.length
+      ? '<strong>Sering:</strong> ' + top.map(function (t) { return '<span style="cursor:pointer" data-f="' + escapeHtml(t) + '">' + escapeHtml(t) + '</span>'; }).join(', ')
+      : '<strong>Sering:</strong> —';
+    $('freqBar').querySelectorAll('[data-f]').forEach(function (el) {
+      el.onclick = function () { state.expr = el.getAttribute('data-f'); updateDisplay(); $('lineInput').focus(); };
+    });
+  }
+
+  function escapeHtml(t) {
+    var d = document.createElement('div');
+    d.textContent = t;
+    return d.innerHTML;
+  }
+
+  function pushHistory(expr, resultStr) {
+    state.history.unshift({ expr: expr, res: resultStr, t: Date.now() });
+    if (state.history.length > 50) state.history.length = 50;
+    renderHistory();
+  }
+
+  function renderHistory() {
+    var h = $('historyEl');
+    h.innerHTML = state.history.map(function (row, i) {
+      return '<div class="hist-row"><span class="hist-expr">' + escapeHtml(row.expr) + '</span>' +
+        '<span class="hist-res">' + escapeHtml(row.res) + '</span>' +
+        '<button type="button" class="rerun" data-i="' + i + '">Re-run</button></div>';
+    }).join('');
+    h.querySelectorAll('.rerun').forEach(function (btn) {
+      btn.onclick = function () {
+        var ix = parseInt(btn.getAttribute('data-i'), 10);
+        var item = state.history[ix];
+        if (item) { state.expr = item.expr; updateDisplay(); }
+      };
+    });
+  }
+
+  /* ---------- Preprocess for evaluator (symbols → JS/math) ---------- */
+  function replaceConstants(s) {
+    return s.replace(/\bpi\b/gi, 'PI_CONST').replace(/\be\b/g, 'E_CONST');
+  }
+  function restoreConstantsForMathJs(s) {
+    return s.replace(/PI_CONST/g, 'pi').replace(/E_CONST/g, 'e');
+  }
+
+  function preprocessForEval(raw) {
+    var s = String(raw).trim();
+    if (!s) return '';
+    s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/π/g, 'pi');
+    s = s.replace(/\bmod\b/gi, '%');
+    s = s.replace(/√\s*\(/g, 'sqrt(');
+    s = s.replace(/√\s*(\d+\.?\d*)/g, 'sqrt($1)');
+    s = s.replace(/√/g, 'sqrt(');
+    s = s.replace(/\^/g, '**');
+    s = s.replace(/\bANS\b/gi, state.lastResult != null ? '(' + String(state.lastResult) + ')' : '0');
+    s = s.replace(/(\d+\.?\d*)!/g, 'factorial($1)');
+    s = s.replace(/\)\s*\(/g, ')*(');
+    s = s.replace(/(\d)\s*\(/g, '$1*(');
+    s = s.replace(/(\d)\s*pi\b/gi, '$1*pi');
+    s = s.replace(/(\d)pi\b/gi, '$1*pi');
+    s = replaceConstants(s);
+    return s;
+  }
+
+  /* ---------- math.js scope (deg-aware trig) ---------- */
+  function buildMathScope() {
+    var PI = Math.PI;
+    var deg = state.degMode;
+    var toR = function (x) { return deg ? x * PI / 180 : x; };
+    var fromR = function (x) { return deg ? x * 180 / PI : x; };
+    return {
+      PI_CONST: PI,
+      E_CONST: Math.E,
+      factorial: function (n) {
+        n = Number(n);
+        if (n < 0 || n !== Math.floor(n) || n > 170) throw new Error('Faktorial tidak valid');
+        var r = 1;
+        for (var i = 2; i <= n; i++) r *= i;
+        return r;
+      },
+      sin: function (x) { return Math.sin(toR(x)); },
+      cos: function (x) { return Math.cos(toR(x)); },
+      tan: function (x) { return Math.tan(toR(x)); },
+      asin: function (x) { return fromR(Math.asin(x)); },
+      acos: function (x) { return fromR(Math.acos(x)); },
+      atan: function (x) { return fromR(Math.atan(x)); },
+      ln: function (x) { return Math.log(x); },
+      log: function (x) { return Math.log10(x); },
+      log10: function (x) { return Math.log10(x); },
+      log2: function (x) { return Math.log2(x); },
+      sqrt: Math.sqrt,
+      cbrt: function (x) { return Math.cbrt(x); },
+      abs: Math.abs,
+      exp: Math.exp,
+      pow: Math.pow,
+      root: function (y, x) { return Math.pow(x, 1 / y); }
+    };
+  }
+
+  function evalWithMathJs(preprocessed) {
+    var scope = buildMathScope();
+    /* math.js memakai ^ untuk pangkat, bukan ** */
+    var expr = restoreConstantsForMathJs(preprocessed).replace(/\*\*/g, '^');
+    return math.evaluate(expr, scope);
+  }
+
+  /* ---------- Fallback evaluator (shunting-yard lite) ---------- */
+  var UNARY = { '+': 1, '-': 1 };
+  var BINARY = { '+': 2, '-': 2, '*': 3, '/': 3, '%': 3, '**': 4 };
+
+  function tokenizeFallback(str) {
+    var tokens = [];
+    var i = 0;
+    var s = str.replace(/\s/g, '');
+    while (i < s.length) {
+      var c = s[i];
+      if (c >= '0' && c <= '9' || c === '.') {
+        var start = i;
+        while (i < s.length && ((s[i] >= '0' && s[i] <= '9') || s[i] === '.')) i++;
+        tokens.push({ type: 'num', v: parseFloat(s.slice(start, i)) });
+        continue;
+      }
+      if ('+-*/%()'.indexOf(c) >= 0) {
+        if (c === '*' && s[i + 1] === '*') { tokens.push({ type: 'op', v: '**' }); i += 2; continue; }
+        tokens.push({ type: 'op', v: c });
+        i++;
+        continue;
+      }
+      if (/[a-zA-Z_]/.test(c)) {
+        var st = i;
+        while (i < s.length && /[a-zA-Z0-9_]/.test(s[i])) i++;
+        var name = s.slice(st, i);
+        tokens.push({ type: 'name', v: name });
+        continue;
+      }
+      throw new Error('Karakter tidak dikenal: ' + c);
+    }
+    return tokens;
+  }
+
+  function toRpn(tokens) {
+    var out = [];
+    var stack = [];
+    var prev = null;
+    for (var k = 0; k < tokens.length; k++) {
+      var t = tokens[k];
+      if (t.type === 'num') {
+        out.push(t);
+        prev = t;
+        continue;
+      }
+      if (t.type === 'name') {
+        stack.push({ type: 'func', v: t.v });
+        prev = t;
+        continue;
+      }
+      if (t.type === 'op' && t.v === '(') {
+        stack.push(t);
+        prev = t;
+        continue;
+      }
+      if (t.type === 'op' && t.v === ')') {
+        while (stack.length && stack[stack.length - 1].v !== '(')
+          out.push(stack.pop());
+        if (!stack.length) throw new Error('Kurung tidak cocok');
+        stack.pop();
+        if (stack.length && stack[stack.length - 1].type === 'func')
+          out.push(stack.pop());
+        prev = { type: 'num' };
+        continue;
+      }
+      if (t.type === 'op') {
+        var o1 = t.v;
+        var unary = (o1 === '+' || o1 === '-') && (prev === null || (prev.type === 'op' && prev.v !== ')'));
+        if (unary) {
+          stack.push({ type: 'uop', v: o1 === '+' ? 'u+' : 'u-' });
+          prev = t;
+          continue;
+        }
+        while (stack.length) {
+          var top = stack[stack.length - 1];
+          if (top.type !== 'op' && top.type !== 'uop') break;
+          if (top.v === '(') break;
+          var o2 = top.v;
+          var prec2 = top.type === 'uop' ? 5 : (BINARY[o2] || 0);
+          var prec1 = BINARY[o1] || 0;
+          if (prec2 > prec1 || (prec2 === prec1 && o1 !== '**')) {
+            out.push(stack.pop());
+          } else break;
+        }
+        stack.push(t);
+        prev = t;
+        continue;
+      }
+    }
+    while (stack.length) {
+      var x = stack.pop();
+      if (x.v === '(') throw new Error('Kurung tidak cocok');
+      out.push(x);
+    }
+    return out;
+  }
+
+  function applyFunc(name, args) {
+    var sc = buildMathScope();
+    if (name === 'factorial' && args.length === 1) return sc.factorial(args[0]);
+    if (name === 'sin' && args.length === 1) return sc.sin(args[0]);
+    if (name === 'cos' && args.length === 1) return sc.cos(args[0]);
+    if (name === 'tan' && args.length === 1) return sc.tan(args[0]);
+    if (name === 'asin' && args.length === 1) return sc.asin(args[0]);
+    if (name === 'acos' && args.length === 1) return sc.acos(args[0]);
+    if (name === 'atan' && args.length === 1) return sc.atan(args[0]);
+    if (name === 'ln' && args.length === 1) return sc.ln(args[0]);
+    if (name === 'log' && args.length === 1) return sc.log10(args[0]);
+    if (name === 'log10' && args.length === 1) return sc.log10(args[0]);
+    if (name === 'log2' && args.length === 1) return sc.log2(args[0]);
+    if (name === 'sqrt' && args.length === 1) return sc.sqrt(args[0]);
+    if (name === 'cbrt' && args.length === 1) return sc.cbrt(args[0]);
+    if (name === 'exp' && args.length === 1) return sc.exp(args[0]);
+    if (name === 'abs' && args.length === 1) return sc.abs(args[0]);
+    if (name === 'pow' && args.length === 2) return sc.pow(args[0], args[1]);
+    if (name === 'root' && args.length === 2) return sc.root(args[0], args[1]);
+    if (name === 'PI_CONST' || name === 'pi') return Math.PI;
+    if (name === 'E_CONST' || name === 'e') return Math.E;
+    throw new Error('Fungsi tidak didukung: ' + name);
+  }
+
+  function evalRpn(rpn) {
+    var st = [];
+    for (var i = 0; i < rpn.length; i++) {
+      var t = rpn[i];
+      if (t.type === 'num') { st.push(t.v); continue; }
+      if (t.type === 'uop') {
+        if (!st.length) throw new Error('Operator unary');
+        var a = st.pop();
+        st.push(t.v === 'u+' ? a : -a);
+        continue;
+      }
+      if (t.type === 'op') {
+        if (st.length < 2) throw new Error('Operator kurang operand');
+        var r = st.pop(), l = st.pop();
+        if (t.v === '+') st.push(l + r);
+        else if (t.v === '-') st.push(l - r);
+        else if (t.v === '*') st.push(l * r);
+        else if (t.v === '/') st.push(l / r);
+        else if (t.v === '%') st.push((l % r + r) % r);
+        else if (t.v === '**') st.push(Math.pow(l, r));
+        continue;
+      }
+      if (t.type === 'func') {
+        throw new Error('Fungsi internal');
+      }
+    }
+    if (st.length !== 1) throw new Error('Ekspresi tidak lengkap');
+    return st[0];
+  }
+
+  function evalFallbackExpr(preprocessed) {
+    var expr = preprocessed.replace(/PI_CONST/g, String(Math.PI)).replace(/E_CONST/g, String(Math.E));
+    expr = expr.replace(/\bpi\b/gi, String(Math.PI)).replace(/\be\b/g, String(Math.E));
+    var funcArity = { factorial: 1, sin: 1, cos: 1, tan: 1, asin: 1, acos: 1, atan: 1, ln: 1, log: 1, log10: 1, log2: 1, sqrt: 1, cbrt: 1, exp: 1, abs: 1, pow: 2, root: 2 };
+    /* Urutkan nama terpanjang dulu agar log10 tidak tertangkap sebagai log */
+    var names = Object.keys(funcArity).sort(function (a, b) { return b.length - a.length; }).join('|');
+    var re = new RegExp('(' + names + ')\\s*\\(', 'gi');
+    var pos = 0;
+    var out = '';
+    var match;
+    while ((match = re.exec(expr)) !== null) {
+      out += expr.slice(pos, match.index);
+      var fname = match[1];
+      var start = match.index + match[0].length;
+      var depth = 1;
+      var j = start;
+      while (j < expr.length && depth > 0) {
+        if (expr[j] === '(') depth++;
+        else if (expr[j] === ')') depth--;
+        j++;
+      }
+      if (depth !== 0) throw new Error('Kurung fungsi tidak lengkap');
+      var inner = expr.slice(start, j - 1);
+      var innerVal;
+      if (fname.toLowerCase() === 'pow' || fname.toLowerCase() === 'root') {
+        var parts = splitArgs(inner);
+        if (parts.length !== 2) throw new Error(fname + ' butuh 2 argumen');
+        innerVal = [evalFallbackExpr(parts[0]), evalFallbackExpr(parts[1])];
+      } else {
+        innerVal = evalFallbackExpr(inner);
+      }
+      var fv = applyFunc(fname.toLowerCase(), Array.isArray(innerVal) ? innerVal : [innerVal]);
+      out += '(' + String(fv) + ')';
+      pos = j;
+      re.lastIndex = pos;
+    }
+    out += expr.slice(pos);
+    var tokens = tokenizeFallback(out);
+    if (!tokens.length) throw new Error('Kosong');
+    var rpn = toRpn(tokens);
+    return evalRpn(rpn);
+  }
+
+  function splitArgs(s) {
+    var depth = 0;
+    var start = 0;
+    var res = [];
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === '(') depth++;
+      else if (s[i] === ')') depth--;
+      else if (s[i] === ',' && depth === 0) {
+        res.push(s.slice(start, i).trim());
+        start = i + 1;
+      }
+    }
+    res.push(s.slice(start).trim());
+    return res.filter(function (x) { return x.length; });
+  }
+
+  function evaluateExpression(raw) {
+    var prep = preprocessForEval(raw);
+    if (!prep) throw new Error('Kosong');
+    var val;
+    if (math && typeof math.evaluate === 'function') {
+      try {
+        val = evalWithMathJs(prep);
+      } catch (e) {
+        val = evalFallbackExpr(prep);
+      }
+    } else {
+      val = evalFallbackExpr(prep);
+    }
+    if (typeof val === 'number' && (isNaN(val) || !isFinite(val))) throw new Error('Hasil tidak valid');
+    return val;
+  }
+
+  /* ---------- AI Tutor text ---------- */
+  function tutorExplain(raw, result) {
+    var parts = [];
+    var s = raw;
+    var deg = state.degMode;
+    var reSin = /sin\s*\(\s*([0-9.]+)\s*\)/gi;
+    var m;
+    while ((m = reSin.exec(s)) !== null) {
+      var ang = parseFloat(m[1]);
+      var rad = deg ? ang * Math.PI / 180 : ang;
+      parts.push('sin(' + ang + (deg ? '°' : ' rad') + ') = ' + Math.sin(rad).toFixed(6).replace(/\.?0+$/, ''));
+    }
+    var reFact = /(\d+)!/g;
+    while ((m = reFact.exec(raw)) !== null) {
+      var n = parseInt(m[1], 10);
+      var chain = [];
+      for (var i = n; i >= 1; i--) chain.push(String(i));
+      parts.push(n + '! = ' + chain.join('×') + ' = ' + buildMathScope().factorial(n));
+    }
+    var reSqrt = /√\s*\(?\s*([0-9.]+)\s*\)?/g;
+    while ((m = reSqrt.exec(raw)) !== null) {
+      var v = parseFloat(m[1]);
+      parts.push('√' + v + ' = ' + Math.sqrt(v));
+    }
+    if (!parts.length)
+      parts.push('Hasil akhir ≈ ' + formatNum(result) + '.');
+    return parts.join(' ') + ' Total gabungan ≈ ' + formatNum(result) + '.';
+  }
+
+  function formatNum(x) {
+    if (typeof x !== 'number') return String(x);
+    var ax = Math.abs(x);
+    if (ax !== 0 && (ax < 1e-12 || ax > 1e12)) return x.toExponential(6);
+    var t = (Math.round(x * 1e12) / 1e12).toString();
+    return t;
+  }
+
+  /* ---------- UI: keys ---------- */
+  function basicKeys() {
+    return [
+      { t: 'C', c: 'danger', a: 'clear' },
+      { t: '⌫', c: 'op', a: 'back' },
+      { t: '%', a: 'ins', v: '%' },
+      { t: '÷', c: 'op', a: 'ins', v: '/' },
+      { t: '7', a: 'ins', v: '7' },
+      { t: '8', a: 'ins', v: '8' },
+      { t: '9', a: 'ins', v: '9' },
+      { t: '×', c: 'op', a: 'ins', v: '*' },
+      { t: '4', a: 'ins', v: '4' },
+      { t: '5', a: 'ins', v: '5' },
+      { t: '6', a: 'ins', v: '6' },
+      { t: '−', c: 'op', a: 'ins', v: '-' },
+      { t: '1', a: 'ins', v: '1' },
+      { t: '2', a: 'ins', v: '2' },
+      { t: '3', a: 'ins', v: '3' },
+      { t: '+', c: 'op', a: 'ins', v: '+' },
+      { t: '±', a: 'neg' },
+      { t: '0', a: 'ins', v: '0' },
+      { t: '.', a: 'ins', v: '.' },
+      { t: '(', a: 'ins', v: '(' },
+      { t: ')', a: 'ins', v: ')' },
+      { t: 'ANS', c: 'fn', a: 'ins', v: 'ANS' },
+      { t: '🤖 AI', c: 'ai', a: 'ai' },
+      { t: '=', c: 'eq wide', a: 'eq' }
+    ];
+  }
+
+  function sciKeys() {
+    return [
+      { t: 'C', c: 'danger', a: 'clear' },
+      { t: '⌫', c: 'op', a: 'back' },
+      { t: 'mod', c: 'fn', a: 'ins', v: ' mod ' },
+      { t: 'ANS', c: 'fn', a: 'ins', v: 'ANS' },
+      { t: '÷', c: 'op', a: 'ins', v: '/' },
+      { t: 'sin', c: 'fn', a: 'ins', v: 'sin(' },
+      { t: 'cos', c: 'fn', a: 'ins', v: 'cos(' },
+      { t: 'tan', c: 'fn', a: 'ins', v: 'tan(' },
+      { t: 'ln', c: 'fn', a: 'ins', v: 'ln(' },
+      { t: '×', c: 'op', a: 'ins', v: '*' },
+      { t: 'asin', c: 'fn', a: 'ins', v: 'asin(' },
+      { t: 'acos', c: 'fn', a: 'ins', v: 'acos(' },
+      { t: 'atan', c: 'fn', a: 'ins', v: 'atan(' },
+      { t: 'log', c: 'fn', a: 'ins', v: 'log10(' },
+      { t: '−', c: 'op', a: 'ins', v: '-' },
+      { t: 'log₂', c: 'fn', a: 'ins', v: 'log2(' },
+      { t: 'x²', c: 'fn', a: 'pow2' },
+      { t: 'x³', c: 'fn', a: 'pow3' },
+      { t: 'xʸ', c: 'fn', a: 'ins', v: '^(' },
+      { t: 'n!', c: 'fn', a: 'ins', v: '!' },
+      { t: '+', c: 'op', a: 'ins', v: '+' },
+      { t: '√', c: 'fn', a: 'ins', v: '√(' },
+      { t: '∛', c: 'fn', a: 'ins', v: 'cbrt(' },
+      { t: 'eˣ', c: 'fn', a: 'ins', v: 'exp(' },
+      { t: '10ˣ', c: 'fn', a: 'ins', v: 'pow(10,(' },
+      { t: '2ˣ', c: 'fn', a: 'ins', v: 'pow(2,(' },
+      { t: 'π', c: 'fn', a: 'ins', v: 'π' },
+      { t: 'e', c: 'fn', a: 'ins', v: 'e' },
+      { t: 'ʸ√x', c: 'fn', a: 'ins', v: 'root(' },
+      { t: '(', a: 'ins', v: '(' },
+      { t: ')', a: 'ins', v: ')' },
+      { t: '7', a: 'ins', v: '7' },
+      { t: '8', a: 'ins', v: '8' },
+      { t: '9', a: 'ins', v: '9' },
+      { t: '🤖 AI', c: 'ai', a: 'ai' },
+      { t: '4', a: 'ins', v: '4' },
+      { t: '5', a: 'ins', v: '5' },
+      { t: '6', a: 'ins', v: '6' },
+      { t: '±', a: 'neg' },
+      { t: '1', a: 'ins', v: '1' },
+      { t: '2', a: 'ins', v: '2' },
+      { t: '3', a: 'ins', v: '3' },
+      { t: '.', a: 'ins', v: '.' },
+      { t: '0', a: 'ins', v: '0' },
+      { t: '=', c: 'eq wide', a: 'eq' }
+    ];
+  }
+
+  function renderKeys() {
+    var grid = $('keyGrid');
+    var list = state.basicMode ? basicKeys() : sciKeys();
+    grid.className = 'keys ' + (state.basicMode ? 'basic' : 'sci');
+    grid.innerHTML = list.map(function (k) {
+      return '<button type="button" class="key ' + (k.c || '') + '" data-a="' + k.a + '" data-v="' + (k.v != null ? escapeHtml(String(k.v)) : '') + '">' + k.t + '</button>';
+    }).join('');
+    grid.querySelectorAll('.key').forEach(function (btn) {
+      btn.onclick = function () { onKey(btn); };
+    });
+  }
+
+  function onKey(btn) {
+    var a = btn.getAttribute('data-a');
+    var v = btn.getAttribute('data-v') || '';
+    $('aiNote').classList.remove('show');
+    if (a === 'clear') { state.expr = ''; state.aiMessage = ''; updateDisplay(); return; }
+    if (a === 'back') { state.expr = state.expr.slice(0, -1); updateDisplay(); return; }
+    if (a === 'neg') { toggleNegate(); return; }
+    if (a === 'eq') { doEquals(); return; }
+    if (a === 'ai') { doAI(); return; }
+    if (a === 'pow2') { insertAtEnd('^2'); return; }
+    if (a === 'pow3') { insertAtEnd('^3'); return; }
+    if (a === 'ins') {
+      if (v === '!') {
+        insertFactorial();
+        return;
+      }
+      if (v === '^(') {
+        state.expr += '^(';
+        updateDisplay();
+        return;
+      }
+      if (v === 'root(') {
+        state.expr += 'root(';
+        updateDisplay();
+        return;
+      }
+      if (v === 'cbrt(') {
+        state.expr += 'cbrt(';
+        updateDisplay();
+        return;
+      }
+      if (v === 'pow(10,(' || v === 'pow(2,(') {
+        state.expr += v;
+        updateDisplay();
+        return;
+      }
+      state.expr += v;
+      updateDisplay();
+    }
+  }
+
+  function insertFactorial() {
+    var e = state.expr;
+    var m = e.match(/(\d+\.?\d*)$/);
+    if (m) state.expr = e.slice(0, -m[1].length) + m[1] + '!';
+    else state.expr += '!';
+    updateDisplay();
+  }
+
+  function insertAtEnd(s) {
+    state.expr += s;
+    updateDisplay();
+  }
+
+  function toggleNegate() {
+    var e = state.expr;
+    if (!e) return;
+    if (/^[-−]/.test(e)) state.expr = e.slice(1);
+    else state.expr = '-' + e;
+    updateDisplay();
+  }
+
+  function updateDisplay() {
+    $('lineInput').textContent = state.expr || '0';
+    var hint = predictErrors(state.expr);
+    $('errorHint').textContent = hint;
+    $('tutorBox').classList.remove('show');
+  }
+
+  function doEquals() {
+    $('aiNote').classList.remove('show');
+    $('tutorBox').classList.remove('show');
+    var raw = state.expr.trim();
+    if (!raw) return;
+    state.lastRaw = raw;
+    try {
+      var val = evaluateExpression(raw);
+      var fs = formatNum(val);
+      state.lastResult = val;
+      $('lineResult').textContent = '= ' + fs;
+      pushHistory(raw, fs);
+      recordFreq(raw);
+      renderFreq();
+      if (state.tutor) {
+        $('tutorBox').textContent = tutorExplain(raw, val);
+        $('tutorBox').classList.add('show');
+      }
+    } catch (err) {
+      $('lineResult').textContent = 'Error: ' + (err.message || err);
+    }
+  }
+
+  function doAI() {
+    var raw = state.expr.trim();
+    if (!raw) {
+      $('aiNote').textContent = 'AI: Ketik ekspresi dulu.';
+      $('aiNote').classList.add('show');
+      return;
+    }
+    var r = smartFix(raw);
+    state.expr = r.fixed;
+    updateDisplay();
+    var note = 'AI: Saya perbaiki menjadi "' + r.fixed + '". ';
+    if (r.notes.length) note += r.notes.join(' ');
+    $('aiNote').textContent = note;
+    $('aiNote').classList.add('show');
+    try {
+      var val = evaluateExpression(r.fixed);
+      var fs = formatNum(val);
+      state.lastResult = val;
+      $('lineResult').textContent = '= ' + fs;
+      note += ' Hasil akhir ' + fs + '.';
+      $('aiNote').textContent = note;
+      pushHistory(r.fixed, fs);
+      recordFreq(r.fixed);
+      renderFreq();
+      if (state.tutor) {
+        $('tutorBox').textContent = tutorExplain(r.fixed, val);
+        $('tutorBox').classList.add('show');
+      }
+    } catch (e) {
+      $('lineResult').textContent = 'Perlu penyesuaian manual: ' + (e.message || e);
+    }
+  }
+
+  /* ---------- Keyboard ---------- */
+  function onKeyDown(ev) {
+    var k = ev.key;
+    if (k === 'Escape') { state.expr = ''; updateDisplay(); ev.preventDefault(); return; }
+    if (k === 'Backspace') { state.expr = state.expr.slice(0, -1); updateDisplay(); ev.preventDefault(); return; }
+    if (k === 'Enter') { doEquals(); ev.preventDefault(); return; }
+    if (k.length === 1 && '0123456789+-*/.%()'.indexOf(k) >= 0) {
+      var ch = k;
+      if (ch === '/') ev.preventDefault();
+      if (ch === '*') state.expr += '*';
+      else state.expr += ch;
+      updateDisplay();
+      return;
+    }
+    if (!ev.ctrlKey && !ev.altKey) {
+      if (k === 's') { state.expr += 'sin('; updateDisplay(); ev.preventDefault(); return; }
+      if (k === 'c') { state.expr += 'cos('; updateDisplay(); ev.preventDefault(); return; }
+      if (k === 't') { state.expr += 'tan('; updateDisplay(); ev.preventDefault(); return; }
+      if (k === 'l') { state.expr += 'log10('; updateDisplay(); ev.preventDefault(); return; }
+      if (k === 'n') { state.expr += 'ln('; updateDisplay(); ev.preventDefault(); return; }
+    }
+  }
+
+  document.addEventListener('keydown', onKeyDown);
+
+  /* ---------- Mode / theme ---------- */
+  $('chipBasic').onclick = function () {
+    state.basicMode = true;
+    $('chipBasic').classList.add('on');
+    $('chipSci').classList.remove('on');
+    document.querySelectorAll('.sci-only').forEach(function (el) { el.style.display = 'none'; });
+    renderKeys();
+  };
+  $('chipSci').onclick = function () {
+    state.basicMode = false;
+    $('chipSci').classList.add('on');
+    $('chipBasic').classList.remove('on');
+    document.querySelectorAll('.sci-only').forEach(function (el) { el.style.display = ''; });
+    renderKeys();
+  };
+  $('chipDeg').onclick = function () {
+    state.degMode = true;
+    $('chipDeg').classList.add('on');
+    $('chipRad').classList.remove('on');
+  };
+  $('chipRad').onclick = function () {
+    state.degMode = false;
+    $('chipDeg').classList.remove('on');
+    $('chipRad').classList.add('on');
+  };
+  $('btnTheme').onclick = function () {
+    state.lightTheme = !state.lightTheme;
+    document.documentElement.classList.toggle('light', state.lightTheme);
+    $('btnTheme').textContent = state.lightTheme ? '☀️ Light' : '🌙 Dark';
+    saveState();
+  };
+  $('btnTutor').onclick = function () {
+    state.tutor = !state.tutor;
+    $('btnTutor').classList.toggle('active', state.tutor);
+    $('btnTutor').textContent = state.tutor ? '📚 Tutor ON' : '📚 Tutor OFF';
+    saveState();
+  };
+
+  /* ---------- Init ---------- */
+  loadState();
+  renderKeys();
+  renderFreq();
+  renderHistory();
+  updateDisplay();
+})();
+  </script>
+</body>
+</html>
