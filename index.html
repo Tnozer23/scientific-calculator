@@ -1,17 +1,17 @@
 <!DOCTYPE html>
 <!--
-  Ultimate Scientific Calculator + AI — single-file web app (HTML/CSS/JS).
+  ScienCalc — single-file web app (HTML/CSS/JS).
   Deploy: buka index.html secara lokal, atau aktifkan GitHub Pages pada branch utama (folder root).
 -->
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description" content="Kalkulator ilmiah futuristik dengan mode Basic/Scientific, smart fix ekspresi, riwayat, prediksi error, dan tutor — tanpa framework, satu file HTML." />
+  <meta name="description" content="ScienCalc — kalkulator ilmiah futuristik dengan input bisa diedit, mode Basic/Scientific, smart fix, riwayat, dan tutor." />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#0a0e14" />
-  <meta name="author" content="Scientific Calculator + AI" />
-  <title>Ultimate Scientific Calculator + AI</title>
+  <meta name="author" content="ScienCalc" />
+  <title>ScienCalc</title>
   <!-- math.js: muat sebelum skrip utama; evaluator fallback jika CDN tidak tersedia -->
   <script src="https://cdn.jsdelivr.net/npm/mathjs@12.4.2/lib/browser/math.min.js" crossorigin="anonymous"></script>
   <style>
@@ -177,7 +177,25 @@
       line-height: 1.35;
       box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.25);
     }
-    .display .line-input { color: var(--text); }
+    .display .line-input {
+      display: block;
+      width: 100%;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      padding: 0;
+      margin: 0;
+      min-height: 1.35em;
+      caret-color: var(--neon);
+    }
+    .display .line-input::placeholder {
+      color: var(--muted);
+      opacity: 0.75;
+    }
     .display .line-result {
       margin-top: 6px;
       font-size: 0.95rem;
@@ -288,7 +306,7 @@
 <body>
   <div class="app">
     <header>
-      <h1>Ultimate Sci Calc + AI</h1>
+      <h1>ScienCalc</h1>
       <div class="toggles">
         <button type="button" class="toggle-btn" id="btnTheme" title="Tema">🌙 Dark</button>
         <button type="button" class="toggle-btn" id="btnTutor" title="AI Tutor">📚 Tutor OFF</button>
@@ -299,7 +317,7 @@
       <div class="freq-bar" id="freqBar"><strong>Sering:</strong> —</div>
       <div class="history-wrap" id="historyEl"></div>
       <div class="display">
-        <div class="line-input" id="lineInput" tabindex="0" title="Fokus untuk pintasan keyboard"></div>
+        <input type="text" class="line-input" id="lineInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" enterkeyhint="done" placeholder="0" title="Edit bebas: klik dan pindahkan kursor ke angka atau huruf (mis. ubah 30 jadi 33)" />
         <div class="line-result" id="lineResult"></div>
       </div>
       <div class="ai-note" id="aiNote"></div>
@@ -317,7 +335,7 @@
 
       <div class="keys basic" id="keyGrid"></div>
     </div>
-    <footer>Vanilla HTML/CSS/JS · math.js (CDN) + fallback offline · MIT</footer>
+    <footer>ScienCalc · Vanilla HTML/CSS/JS · math.js (CDN) + fallback · MIT</footer>
   </div>
 
   <script>
@@ -344,7 +362,7 @@
 
   function saveState() {
     try {
-      localStorage.setItem('scicalc_v1', JSON.stringify({
+      localStorage.setItem('sciencalc_v1', JSON.stringify({
         freq: state.freq,
         lightTheme: state.lightTheme,
         tutor: state.tutor
@@ -353,7 +371,7 @@
   }
   function loadState() {
     try {
-      var raw = localStorage.getItem('scicalc_v1');
+      var raw = localStorage.getItem('sciencalc_v1');
       if (!raw) return;
       var o = JSON.parse(raw);
       if (o.freq && typeof o.freq === 'object') state.freq = o.freq;
@@ -457,7 +475,7 @@
       ? '<strong>Sering:</strong> ' + top.map(function (t) { return '<span style="cursor:pointer" data-f="' + escapeHtml(t) + '">' + escapeHtml(t) + '</span>'; }).join(', ')
       : '<strong>Sering:</strong> —';
     $('freqBar').querySelectorAll('[data-f]').forEach(function (el) {
-      el.onclick = function () { state.expr = el.getAttribute('data-f'); updateDisplay(); $('lineInput').focus(); };
+      el.onclick = function () { state.expr = el.getAttribute('data-f'); updateDisplay(); };
     });
   }
 
@@ -919,71 +937,176 @@
     var v = btn.getAttribute('data-v') || '';
     $('aiNote').classList.remove('show');
     if (a === 'clear') { state.expr = ''; state.aiMessage = ''; updateDisplay(); return; }
-    if (a === 'back') { state.expr = state.expr.slice(0, -1); updateDisplay(); return; }
+    if (a === 'back') { deleteOneAtCaret(); return; }
     if (a === 'neg') { toggleNegate(); return; }
     if (a === 'eq') { doEquals(); return; }
     if (a === 'ai') { doAI(); return; }
-    if (a === 'pow2') { insertAtEnd('^2'); return; }
-    if (a === 'pow3') { insertAtEnd('^3'); return; }
+    if (a === 'pow2') { insertAtCaret('^2'); return; }
+    if (a === 'pow3') { insertAtCaret('^3'); return; }
     if (a === 'ins') {
       if (v === '!') {
         insertFactorial();
         return;
       }
       if (v === '^(') {
-        state.expr += '^(';
-        updateDisplay();
+        insertAtCaret('^(');
         return;
       }
       if (v === 'root(') {
-        state.expr += 'root(';
-        updateDisplay();
+        insertAtCaret('root(');
         return;
       }
       if (v === 'cbrt(') {
-        state.expr += 'cbrt(';
-        updateDisplay();
+        insertAtCaret('cbrt(');
         return;
       }
       if (v === 'pow(10,(' || v === 'pow(2,(') {
-        state.expr += v;
-        updateDisplay();
+        insertAtCaret(v);
         return;
       }
-      state.expr += v;
-      updateDisplay();
+      insertAtCaret(v);
     }
   }
 
-  function insertFactorial() {
-    var e = state.expr;
-    var m = e.match(/(\d+\.?\d*)$/);
-    if (m) state.expr = e.slice(0, -m[1].length) + m[1] + '!';
-    else state.expr += '!';
-    updateDisplay();
+  function lineInputEl() {
+    return $('lineInput');
   }
 
-  function insertAtEnd(s) {
-    state.expr += s;
-    updateDisplay();
+  /** Menyimpan posisi kursor sebelum klik tombol (blur menghapus selection di beberapa browser) */
+  var caretMem = { start: null, end: null };
+
+  function syncExprFromInput() {
+    state.expr = lineInputEl().value;
+  }
+
+  function insertAtCaret(insert) {
+    var el = lineInputEl();
+    var start;
+    var end;
+    var useMem = caretMem.start != null && caretMem.end != null;
+    if (useMem) {
+      start = caretMem.start;
+      end = caretMem.end;
+      caretMem.start = null;
+      caretMem.end = null;
+    } else {
+      el.focus();
+      start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+      end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+    }
+    el.focus();
+    var v = el.value;
+    el.value = v.slice(0, start) + insert + v.slice(end);
+    state.expr = el.value;
+    var pos = start + insert.length;
+    requestAnimationFrame(function () {
+      el.setSelectionRange(pos, pos);
+    });
+    refreshHints();
+  }
+
+  function deleteOneAtCaret() {
+    var el = lineInputEl();
+    var start;
+    var end;
+    var useMem = caretMem.start != null && caretMem.end != null;
+    if (useMem) {
+      start = caretMem.start;
+      end = caretMem.end;
+      caretMem.start = null;
+      caretMem.end = null;
+    } else {
+      el.focus();
+      start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+      end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+    }
+    el.focus();
+    var v = el.value;
+    if (start !== end) {
+      el.value = v.slice(0, start) + v.slice(end);
+    } else if (start > 0) {
+      el.value = v.slice(0, start - 1) + v.slice(start);
+      start--;
+    }
+    state.expr = el.value;
+    requestAnimationFrame(function () {
+      el.setSelectionRange(start, start);
+    });
+    refreshHints();
+  }
+
+  function insertFactorial() {
+    var el = lineInputEl();
+    var pos;
+    var useMem = caretMem.start != null && caretMem.end != null;
+    if (useMem) {
+      pos = caretMem.end;
+      caretMem.start = null;
+      caretMem.end = null;
+    } else {
+      el.focus();
+      pos = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+    }
+    el.focus();
+    var left = el.value.slice(0, pos);
+    var right = el.value.slice(pos);
+    var m = left.match(/(\d+\.?\d*)$/);
+    if (m) {
+      left = left.slice(0, -m[1].length) + m[1] + '!';
+      el.value = left + right;
+      state.expr = el.value;
+      var newPos = left.length;
+      requestAnimationFrame(function () {
+        el.setSelectionRange(newPos, newPos);
+      });
+    } else {
+      insertAtCaret('!');
+    }
+    refreshHints();
   }
 
   function toggleNegate() {
-    var e = state.expr;
+    var el = lineInputEl();
+    syncExprFromInput();
+    el.focus();
+    var e = el.value;
     if (!e) return;
-    if (/^[-−]/.test(e)) state.expr = e.slice(1);
-    else state.expr = '-' + e;
-    updateDisplay();
+    if (/^[-−]/.test(e)) {
+      el.value = e.slice(1);
+    } else {
+      el.value = '-' + e;
+    }
+    state.expr = el.value;
+    requestAnimationFrame(function () {
+      var len = el.value.length;
+      var pos = typeof el.selectionStart === 'number' ? el.selectionStart : len;
+      el.setSelectionRange(pos, pos);
+    });
+    refreshHints();
   }
 
-  function updateDisplay() {
-    $('lineInput').textContent = state.expr || '0';
-    var hint = predictErrors(state.expr);
-    $('errorHint').textContent = hint;
+  function refreshHints() {
+    $('errorHint').textContent = predictErrors(state.expr);
     $('tutorBox').classList.remove('show');
   }
 
+  /** opts.preserveCaret: jangan geser kursor; opts.skipFocus: jangan fokus ke input */
+  function updateDisplay(opts) {
+    opts = opts || {};
+    var el = lineInputEl();
+    el.value = state.expr;
+    if (!opts.preserveCaret) {
+      var len = state.expr.length;
+      requestAnimationFrame(function () {
+        el.setSelectionRange(len, len);
+        if (!opts.skipFocus) el.focus();
+      });
+    }
+    refreshHints();
+  }
+
   function doEquals() {
+    syncExprFromInput();
     $('aiNote').classList.remove('show');
     $('tutorBox').classList.remove('show');
     var raw = state.expr.trim();
@@ -1007,6 +1130,7 @@
   }
 
   function doAI() {
+    syncExprFromInput();
     var raw = state.expr.trim();
     if (!raw) {
       $('aiNote').textContent = 'AI: Ketik ekspresi dulu.';
@@ -1040,29 +1164,85 @@
   }
 
   /* ---------- Keyboard ---------- */
+  function isLineInputTarget(ev) {
+    return ev.target && ev.target.id === 'lineInput';
+  }
+
   function onKeyDown(ev) {
     var k = ev.key;
-    if (k === 'Escape') { state.expr = ''; updateDisplay(); ev.preventDefault(); return; }
-    if (k === 'Backspace') { state.expr = state.expr.slice(0, -1); updateDisplay(); ev.preventDefault(); return; }
-    if (k === 'Enter') { doEquals(); ev.preventDefault(); return; }
-    if (k.length === 1 && '0123456789+-*/.%()'.indexOf(k) >= 0) {
-      var ch = k;
-      if (ch === '/') ev.preventDefault();
-      if (ch === '*') state.expr += '*';
-      else state.expr += ch;
+    var inp = lineInputEl();
+
+    if (k === 'Escape') {
+      state.expr = '';
       updateDisplay();
+      ev.preventDefault();
       return;
     }
-    if (!ev.ctrlKey && !ev.altKey) {
-      if (k === 's') { state.expr += 'sin('; updateDisplay(); ev.preventDefault(); return; }
-      if (k === 'c') { state.expr += 'cos('; updateDisplay(); ev.preventDefault(); return; }
-      if (k === 't') { state.expr += 'tan('; updateDisplay(); ev.preventDefault(); return; }
-      if (k === 'l') { state.expr += 'log10('; updateDisplay(); ev.preventDefault(); return; }
-      if (k === 'n') { state.expr += 'ln('; updateDisplay(); ev.preventDefault(); return; }
+    if (k === 'Enter') {
+      doEquals();
+      ev.preventDefault();
+      return;
+    }
+
+    if (isLineInputTarget(ev)) {
+      if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+        if (k === 's') { ev.preventDefault(); insertAtCaret('sin('); return; }
+        if (k === 'c') { ev.preventDefault(); insertAtCaret('cos('); return; }
+        if (k === 't') { ev.preventDefault(); insertAtCaret('tan('); return; }
+        if (k === 'l') { ev.preventDefault(); insertAtCaret('log10('); return; }
+        if (k === 'n') { ev.preventDefault(); insertAtCaret('ln('); return; }
+      }
+      return;
+    }
+
+    inp.focus();
+    var len = inp.value.length;
+    inp.setSelectionRange(len, len);
+    syncExprFromInput();
+
+    if (k === 'Backspace') {
+      deleteOneAtCaret();
+      ev.preventDefault();
+      return;
+    }
+    if (k.length === 1 && '0123456789+-*/.%()'.indexOf(k) >= 0) {
+      ev.preventDefault();
+      insertAtCaret(k === '*' ? '*' : k);
+      return;
+    }
+    if (!ev.ctrlKey && !ev.altKey && !ev.metaKey) {
+      if (k === 's') { ev.preventDefault(); insertAtCaret('sin('); return; }
+      if (k === 'c') { ev.preventDefault(); insertAtCaret('cos('); return; }
+      if (k === 't') { ev.preventDefault(); insertAtCaret('tan('); return; }
+      if (k === 'l') { ev.preventDefault(); insertAtCaret('log10('); return; }
+      if (k === 'n') { ev.preventDefault(); insertAtCaret('ln('); return; }
     }
   }
 
   document.addEventListener('keydown', onKeyDown);
+
+  var li = lineInputEl();
+  li.addEventListener('input', function () {
+    syncExprFromInput();
+    refreshHints();
+  });
+  li.addEventListener('click', function () {
+    caretMem.start = null;
+    caretMem.end = null;
+  });
+  li.addEventListener('keyup', function () {
+    caretMem.start = null;
+    caretMem.end = null;
+  });
+
+  $('keyGrid').addEventListener('pointerdown', function (ev) {
+    if (!ev.target.closest('.key')) return;
+    var el = lineInputEl();
+    if (document.activeElement === el && typeof el.selectionStart === 'number') {
+      caretMem.start = el.selectionStart;
+      caretMem.end = el.selectionEnd;
+    }
+  }, true);
 
   /* ---------- Mode / theme ---------- */
   $('chipBasic').onclick = function () {
@@ -1107,7 +1287,7 @@
   renderKeys();
   renderFreq();
   renderHistory();
-  updateDisplay();
+  updateDisplay({ skipFocus: true });
 })();
   </script>
 </body>

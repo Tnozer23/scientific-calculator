@@ -1,10 +1,10 @@
-# Ultimate Scientific Calculator + AI
+# ScienCalc
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-00f5d4?style=flat-square)](LICENSE)
 [![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=flat-square&logo=html5&logoColor=white)](https://developer.mozilla.org/docs/Web/HTML)
 [![Vanilla JS](https://img.shields.io/badge/JavaScript-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/JavaScript)
 
-**Kalkulator ilmiah satu file** dengan UI futuristik (dark default, neon), mode Basic/Scientific, pintasan keyboard, dan **smart layer** berbasis aturan (perbaikan ekspresi, prediksi error, riwayat + frekuensi, tutor opsional). Tanpa framework, tanpa backend, tanpa API key.
+**ScienCalc** — kalkulator ilmiah satu file dengan **input teks yang bisa diedit** (kursor di tengah ekspresi), UI futuristik (dark default, neon), mode Basic/Scientific, pintasan keyboard, dan **smart layer** berbasis aturan (perbaikan ekspresi, prediksi error, riwayat + frekuensi, tutor opsional). Tanpa framework, tanpa backend, tanpa API key.
 
 Buka **`index.html`** langsung di browser — lihat bagian [Cara menjalankan](#cara-menjalankan).
 
@@ -14,7 +14,7 @@ Buka **`index.html`** langsung di browser — lihat bagian [Cara menjalankan](#c
 
 | Area | Detail |
 |------|--------|
-| **UI/UX** | Riwayat + input aktif, tema **Dark/Light** halus, glass + glow neon, responsif (mobile & desktop) |
+| **UI/UX** | Riwayat + **input satu baris bisa diedit** (klik/kursor di angka mana pun), tema **Dark/Light** halus, glass + glow neon, responsif |
 | **Mode** | **Basic** ↔ **Scientific** (grid tombol berubah), **° / rad** untuk trig |
 | **Operasi** | `+ − × ÷ % ± . ( )`, scientific lengkap (trig, log, pangkat, akar, `n!`, `π`, `e`, `mod`, `ANS`, `root(y,x)`) |
 | **Keyboard** | Angka & operator, `Enter` (=), `Esc` (clear), `Backspace`; `s/c/t/l/n` → `sin/cos/tan/log10/ln` |
